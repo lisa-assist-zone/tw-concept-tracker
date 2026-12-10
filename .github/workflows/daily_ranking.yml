@@ -1,0 +1,46 @@
+name: Daily Concept Ranking
+
+on:
+  schedule:
+    # 台股週一至週五 13:30 收盤，14:00 CST (06:00 UTC) 自動執行
+    - cron: "0 6 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  daily-ranking:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run daily sector ranking
+        env:
+          QUOTE_PROVIDER: ${{ vars.QUOTE_PROVIDER || 'yfinance' }}
+          FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
+        run: python sector.py --save-daily
+
+      - name: Commit and push daily CSV
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/daily/
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            TZ='Asia/Taipei' git commit -m "chore: daily concept ranking $(date +%Y-%m-%d)"
+            git push
+          fi
